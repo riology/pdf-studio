@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.0.1"
 
 # Replace OWNER/REPO with your GitHub repository before publishing OTA releases,
 # or override at runtime via PDF_STUDIO_UPDATE_URL or the in-app Updates modal.
@@ -14,6 +14,14 @@ DEFAULT_MANIFEST_URL = os.environ.get(
 )
 
 LOCAL_CHANGELOG: list[dict] = [
+    {
+        "version": "2.0.1",
+        "date": "2026-12-15",
+        "highlights": [
+            "Cleaner Updates & What's New dialog with internal OTA feed URL hidden from end users.",
+            "Verified silent OTA self-update pipeline via GitHub Releases.",
+        ],
+    },
     {
         "version": "2.0.0",
         "date": "2026-12-15",

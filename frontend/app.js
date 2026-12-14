@@ -3453,9 +3453,6 @@ function renderUpdateModal(st) {
   if ($('#updCurrentVer')) $('#updCurrentVer').textContent = `PDF Studio v${st.appVersion}`;
   if ($('#updChangelogHead')) $('#updChangelogHead').textContent = fr ? 'Journal des modifications' : 'Changelog';
   if ($('#updCheckBtn')) $('#updCheckBtn').textContent = st.checking ? (fr ? 'Vérification…' : 'Checking…') : (fr ? 'Vérifier' : 'Check now');
-  if ($('#updFeedInput') && document.activeElement !== $('#updFeedInput')) {
-    $('#updFeedInput').value = st.manifestUrl || '';
-  }
 
   const card = $('#updStatusCard');
   if (card) {
@@ -3554,17 +3551,6 @@ $('#updateBtn')?.addEventListener('click', openUpdateModal);
 $('#updCloseBtn')?.addEventListener('click', () => { $('#updateModal').hidden = true; });
 $('#updateModal')?.addEventListener('click', (e) => { if (e.target.id === 'updateModal') $('#updateModal').hidden = true; });
 $('#updCheckBtn')?.addEventListener('click', () => checkUpdates({ silent: false }));
-$('#updSaveFeedBtn')?.addEventListener('click', async () => {
-  const url = ($('#updFeedInput')?.value || '').trim();
-  const st = await api('/api/updater/config', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ manifestUrl: url }),
-  });
-  renderUpdateModal(st);
-  toast(S.lang === 'fr' ? 'Flux OTA enregistré' : 'OTA feed URL saved');
-  if (st.configured) checkUpdates({ silent: false });
-});
 $('#noticeCloseBtn')?.addEventListener('click', async () => {
   const nid = UPD_STATE?.notice?.id;
   $('#noticeBanner').hidden = true;

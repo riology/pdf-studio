@@ -2,7 +2,7 @@
 ; Produces: dist\PDFStudio-Setup.exe
 
 #define AppName "PDF Studio"
-#define AppVersion "2.0.0"
+#define AppVersion "2.0.1"
 #define AppPublisher "PDF Studio"
 #define AppExeName "PDFStudio.exe"
 

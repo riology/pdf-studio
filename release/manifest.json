@@ -1,25 +1,25 @@
 {
   "version": "2.0.1",
   "published_at": "2026-12-15",
-  "download_url": "https://github.com/riology/pdf-studio/releases/download/v2.0.0/PDFStudio-Setup.exe",
-  "sha256": "4766a9a67a9e773b5e9eb96b66020da3bbdc5f42fe4298bd2b06170206e824c4",
-  "notes_url": "https://github.com/riology/pdf-studio/releases/tag/v2.0.0",
+  "download_url": "https://github.com/riology/pdf-studio/releases/download/v2.0.1/PDFStudio-Setup.exe",
+  "sha256": "6a49c5eaed571434c9689c80bec34b9060c78dec16f6e67d2220a874c6997408",
+  "notes_url": "https://github.com/riology/pdf-studio/releases/tag/v2.0.1",
   "notice": {
-    "id": "test-notice-201",
-    "active": true,
+    "id": "none",
+    "active": false,
     "level": "info",
-    "title": "Live Notice Test",
-    "message": "OTA updates and live announcements are working! Click the bell icon to test downloading v2.0.1.",
-    "link_label": "View Releases",
-    "link_url": "https://github.com/riology/pdf-studio/releases"
+    "title": "",
+    "message": "",
+    "link_label": "",
+    "link_url": ""
   },
   "changelog": [
     {
       "version": "2.0.1",
       "date": "2026-12-15",
       "highlights": [
-        "OTA test update: verifies live GitHub manifest check, progress bar download, SHA-256 check, and silent Inno Setup relaunch.",
-        "Live announcement banner test active at top of the app."
+        "Cleaner Updates & What's New dialog with internal OTA feed URL hidden from end users.",
+        "Verified silent OTA self-update pipeline via GitHub Releases."
       ]
     },
     {

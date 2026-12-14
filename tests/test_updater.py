@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from backend.main import app
 from backend.updater import UpdateManager, is_newer_version
+from backend.version import APP_VERSION
 
 
 def test_semver_comparison():
@@ -107,5 +108,5 @@ def test_updater_api_endpoint():
     r = client.get("/api/updater/status")
     assert r.status_code == 200
     body = r.json()
-    assert body["appVersion"] == "2.0.0"
+    assert body["appVersion"] == APP_VERSION
     assert isinstance(body["changelog"], list) and len(body["changelog"]) >= 1
