@@ -1,0 +1,30 @@
+{
+  "version": "2.0.0",
+  "published_at": "2026-12-15",
+  "download_url": "https://github.com/riology/pdf-studio/releases/download/v2.0.0/PDFStudio-Setup.exe",
+  "sha256": "4766a9a67a9e773b5e9eb96b66020da3bbdc5f42fe4298bd2b06170206e824c4",
+  "notes_url": "https://github.com/riology/pdf-studio/releases/tag/v2.0.0",
+  "notice": {
+    "id": "welcome-2-0",
+    "active": false,
+    "level": "info",
+    "title": "Announcement",
+    "message": "Welcome to PDF Studio 2.0! Edit this notice anytime in release/manifest.json to broadcast messages to all installed users.",
+    "link_label": "Release Notes",
+    "link_url": "https://github.com/riology/pdf-studio/releases"
+  },
+  "changelog": [
+    {
+      "version": "2.0.0",
+      "date": "2026-12-15",
+      "highlights": [
+        "Frameless native Windows desktop window with integrated titlebar controls and drag region.",
+        "OTA Updates, What's New changelog modal, and live announcement notices via GitHub Releases.",
+        "Text Transform controls in Add Text (case AA/aa/Ab, -180 to 180 deg rotation, X/Y/W controls, and direct page drag).",
+        "5-color translucent highlighter overlay and Select Pan mode for zoomed pages.",
+        "Word-by-word & paragraph MS Word-style PDF text editing with 12 TrueType fonts and table-safe redaction.",
+        "Full English & French interface with Ocean-Blue light/dark themes and Prism-Warp glass controls."
+      ]
+    }
+  ]
+}

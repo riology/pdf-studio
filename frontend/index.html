@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PDF Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2303045e'/%3E%3Cpath d='M9 8h9l5 5v11H9z' fill='white'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="styles.css?v=19" />
+</head>
+<body>
+<!-- Inline SVG optical prism-warp filter for subtle glass rim refraction -->
+<svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
+  <defs>
+    <filter id="prism-warp" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.015 0.04" numOctaves="2" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="4" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </defs>
+</svg>
+
+<header class="bar pywebview-drag-region" id="topBar">
+  <div class="bar-left pywebview-drag-region">
+    <button class="brand" id="homeBtn" title="Home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+      </span>
+      <span>PDF <em>Studio</em></span>
+    </button>
+    <div class="doc-switcher">
+      <button class="docname" id="docNameBtn" title="Switch or open document">No document ▾</button>
+      <div class="doc-menu" id="docMenu" hidden></div>
+    </div>
+  </div>
+
+  <nav class="tools" id="toolbar"></nav>
+
+  <div class="actions pywebview-drag-region">
+    <button class="btn ghost sm icon-pill" id="cmdBtn" title="Command palette (Ctrl+K)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="13" height="13"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg>
+      <kbd>Ctrl K</kbd>
+    </button>
+    <button class="btn ghost sm icon-only" id="updateBtn" title="Updates &amp; What's New" aria-label="Updates and Changelog">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="15" height="15"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      <span class="update-dot" id="updateDot" hidden></span>
+    </button>
+    <button class="btn ghost sm icon-only" id="themeBtn" title="Toggle dark / light mode" aria-label="Toggle theme">
+      <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="15" height="15"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+    <button class="btn ghost sm lang-btn" id="langBtn" title="Switch language / Changer de langue">FR</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button class="btn ghost sm" id="openNewBtn" title="Open new PDF or images">+ Open</button>
+    <button class="btn ghost sm icon-only" id="undoBtn" disabled title="Undo (Ctrl+Z)" aria-label="Undo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="15" height="15"><path d="M9 14L4 9l5-5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" stroke-linecap="round"/></svg>
+    </button>
+    <button class="btn ghost sm icon-only" id="redoBtn" disabled title="Redo (Ctrl+Y)" aria-label="Redo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="15" height="15"><path d="M15 14l5-5-5-5" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" stroke-linecap="round"/></svg>
+    </button>
+    <button class="btn primary sm" id="saveBtn" disabled title="Save pending edits (Ctrl+S)">Save<span class="count" id="pendingCount" hidden>0</span></button>
+    <button class="btn sm" id="downloadBtn" disabled title="Download edited PDF">Download</button>
+    <div class="win-controls" id="winControls" hidden>
+      <span class="sep" aria-hidden="true"></span>
+      <button class="win-btn" id="winMinBtn" title="Minimize" aria-label="Minimize">
+        <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 6h8"/></svg>
+      </button>
+      <button class="win-btn" id="winMaxBtn" title="Maximize" aria-label="Maximize">
+        <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1"/></svg>
+      </button>
+      <button class="win-btn win-close" id="winCloseBtn" title="Close" aria-label="Close">
+        <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="notice-banner" id="noticeBanner" hidden>
+  <div class="notice-body">
+    <span class="notice-badge" id="noticeBadge">Notice</span>
+    <span class="notice-text" id="noticeText"></span>
+    <a class="notice-link" id="noticeLink" target="_blank" rel="noopener" hidden></a>
+  </div>
+  <button class="notice-close" id="noticeCloseBtn" title="Dismiss" aria-label="Dismiss notice">✕</button>
+</div>
+
+<main>
+  <aside class="rail">
+    <div class="rail-tabs" id="railTabs">
+      <span class="slide-pill" id="railPill" aria-hidden="true"></span>
+      <button class="rail-tab on" data-rail="pages">Pages</button>
+      <button class="rail-tab" data-rail="toc">Outline</button>
+    </div>
+    <div id="railPages" class="rail-pane">
+      <div class="rail-head">
+        <div class="rail-actions">
+          <button class="btn sm ghost" id="addBlankBtn" disabled title="Insert blank page">+ Blank</button>
+          <button class="btn sm ghost" id="appendBtn" disabled title="Append PDF or image">+ File</button>
+        </div>
+        <button class="btn sm primary" id="applyPages" disabled title="Commit reorder / rotation / deletion">Apply</button>
+      </div>
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+    <div id="railToc" class="rail-pane" hidden>
+      <div class="toc-list" id="tocList"></div>
+    </div>
+  </aside>
+
+  <section class="stage">
+    <div class="stage-scroll" id="scroll">
+      <div class="page-wrap" id="pageWrap" hidden>
+        <img id="pageImg" alt="page" />
+        <div class="text-layer" id="textLayer"></div>
+        <canvas id="overlay"></canvas>
+        <div class="text-editor" id="textEditor" hidden>
+          <div class="text-drag-bar" id="textDragBar" title="Drag to move">⋮⋮ Move</div>
+          <textarea id="textInput" rows="2" placeholder="Type, then press Enter"></textarea>
+        </div>
+      </div>
+      <div class="continuous-wrap" id="continuousWrap" hidden></div>
+    </div>
+
+    <div class="pager-float">
+      <div class="pager liquid-frost">
+        <button id="prev" title="Previous page (Left arrow)">‹</button>
+        <span id="pageLabel">–</span>
+        <button id="next" title="Next page (Right arrow)">›</button>
+        <div class="zoom">
+          <button id="zoomOut" title="Zoom out">−</button>
+          <button id="zoomIn" title="Zoom in">+</button>
+          <button id="fit" title="Fit page">fit</button>
+        </div>
+        <div class="zoom">
+          <button id="viewModeBtn" title="Toggle single page / continuous scroll">Scroll</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel" id="panel"></aside>
+</main>
+
+<div class="landing" id="landing">
+  <div class="landing-grid">
+    <div class="landing-left">
+      <div class="proof-meta" id="proofMeta">A4 · 595 × 842 PT · LOCAL WORKBENCH</div>
+      <h1 class="proof-headline" id="landTitle">Edit PDFs, word by word.</h1>
+      <p class="proof-sub" id="landSub">Drop PDFs or images to open — multiple files merge in order. Everything stays on your machine.</p>
+
+      <div class="drop" id="drop">
+        <div class="drop-main">
+          <div class="drop-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" width="22" height="22"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 17v-5M9.5 14.5 12 12l2.5 2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="drop-copy">
+            <strong id="dropTitle">Drop PDF or image files here</strong>
+            <span id="dropHint">PDF, PNG, JPG, WebP · up to 60 MB</span>
+          </div>
+        </div>
+        <div class="drop-actions">
+          <button class="pick btn primary" id="pickBtn">Choose PDF or image files</button>
+          <button class="btn" id="sampleBtn">Open sample invoice</button>
+        </div>
+      </div>
+
+      <div class="quick-grid">
+        <button class="quick-card" id="qaMerge">
+          <span class="qc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="16" height="16"><rect x="3" y="4" width="10" height="12" rx="1.5"/><rect x="11" y="8" width="10" height="12" rx="1.5"/></svg></span>
+          <span><b id="qaMergeT">Merge PDFs</b><small id="qaMergeS">Combine multiple files</small></span>
+        </button>
+        <button class="quick-card" id="qaImg">
+          <span class="qc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="16" height="16"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-6 6-2-2-5 5"/></svg></span>
+          <span><b id="qaImgT">Images to PDF</b><small id="qaImgS">PNG, JPG or WebP</small></span>
+        </button>
+        <button class="quick-card" id="qaSampleEdit">
+          <span class="qc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="16" height="16"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span><b id="qaEditT">Word-by-Word Edit</b><small id="qaEditS">Try on sample invoice</small></span>
+        </button>
+        <button class="quick-card" id="qaSampleSign">
+          <span class="qc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="16" height="16"><path d="M3 17c3.5 1 4-8 7-8s1 7 4 7 2-3.5 4-3.5 2 2.5 3 2.5M3 20h18" stroke-linecap="round"/></svg></span>
+          <span><b id="qaSignT">Sign &amp; Fill Forms</b><small id="qaSignS">AcroForm + signature</small></span>
+        </button>
+      </div>
+
+      <div id="recentDocs" class="recent-docs" hidden></div>
+    </div>
+
+    <div class="landing-right" aria-hidden="true">
+      <div class="desk-stage">
+        <div class="sheet-back"></div>
+        <div class="proof-sheet" id="heroSheet">
+          <span class="crop-mark tl"></span><span class="crop-mark tr"></span>
+          <span class="crop-mark bl"></span><span class="crop-mark br"></span>
+
+          <div class="ps-head">
+            <div>
+              <div class="ps-eyebrow">INVOICE #2026-0418</div>
+              <div class="ps-title">Studio Proof Sheet</div>
+            </div>
+            <span class="ps-stamp">APPROVED</span>
+          </div>
+
+          <div class="ps-line">
+            <span>Deliverable</span>
+            <span class="ps-word-edit">Reflowed<em class="ps-caret"></em></span>
+            <span>in place</span>
+          </div>
+
+          <div class="ps-para">
+            <span class="ps-hl hl-y">Every word detects its font,</span> size, and baseline.
+            <span class="ps-hl hl-c">Longer edits shift cleanly</span> without breaking tables.
+          </div>
+
+          <div class="ps-table">
+            <div class="ps-row ps-row-h"><span>Item</span><span>Qty</span><span>Total</span></div>
+            <div class="ps-row"><span>Layout &amp; Typeset</span><span>1</span><span>$480.00</span></div>
+            <div class="ps-row"><span>Client Ref</span><span>—</span><span><span class="ps-redact"></span></span></div>
+          </div>
+
+          <div class="ps-foot">
+            <div class="ps-sig">
+              <svg viewBox="0 0 140 36" fill="none" stroke="currentColor" stroke-width="2" width="108" height="28"><path d="M6 26c10-2 14-18 22-18 5 0 2 18 10 18 7 0 12-10 18-10 5 0 4 10 12 10 9 0 18-14 26-14 6 0 4 10 14 10 8 0 16-5 24-6" stroke-linecap="round"/></svg>
+              <span>Authorized Signature</span>
+            </div>
+            <div class="ps-coords">595 × 842 pt</div>
+          </div>
+
+          <div class="prism-chip">
+            <span class="pc-dot"></span>
+            <span>Helvetica 12pt · Word Edit</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="pwModal" hidden>
+  <div class="modal">
+    <h3 id="pwTitle">Password-protected PDF</h3>
+    <p class="hint" id="pwMsg">Enter the password to unlock this PDF.</p>
+    <div class="field-row">
+      <input type="password" id="pwInput" placeholder="PDF password" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn sm" id="pwCancel">Cancel</button>
+      <button class="btn sm primary" id="pwSubmit">Unlock</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="cmdModal" hidden>
+  <div class="cmd-dialog">
+    <div class="cmd-head">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="15" height="15"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg>
+      <input type="text" id="cmdInput" placeholder="Type a command or tool…" autocomplete="off" />
+      <kbd>ESC</kbd>
+    </div>
+    <div class="cmd-list" id="cmdList"></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="updateModal" hidden>
+  <div class="modal update-modal">
+    <div class="update-modal-head">
+      <div>
+        <h3 id="updTitle">Updates &amp; What's New</h3>
+        <div class="update-ver" id="updCurrentVer">PDF Studio v2.0.0</div>
+      </div>
+      <button class="win-btn" id="updCloseBtn" title="Close" aria-label="Close">✕</button>
+    </div>
+
+    <div class="update-hero" id="updStatusCard"></div>
+
+    <div class="update-progress-wrap" id="updProgressWrap" hidden>
+      <div class="update-progress-bar"><div class="update-progress-fill" id="updProgressFill" style="width:0%"></div></div>
+      <div class="update-progress-meta" id="updProgressMeta">Downloading… 0%</div>
+    </div>
+
+    <div class="update-section-head">
+      <span id="updChangelogHead">Changelog</span>
+      <button class="btn ghost sm" id="updCheckBtn">Check now</button>
+    </div>
+    <div class="changelog-list" id="updChangelog"></div>
+
+    <details class="feed-config">
+      <summary id="updFeedSummary">OTA Feed URL (GitHub manifest.json)</summary>
+      <div class="feed-config-row">
+        <input type="url" id="updFeedInput" placeholder="https://raw.githubusercontent.com/OWNER/pdf-studio/main/release/manifest.json" />
+        <button class="btn sm" id="updSaveFeedBtn">Save</button>
+      </div>
+    </details>
+  </div>
+</div>
+
+<input type="file" id="filePicker" accept="application/pdf,image/png,image/jpeg,image/webp" multiple hidden />
+<input type="file" id="imgOnlyPicker" accept="image/png,image/jpeg,image/webp" multiple hidden />
+<input type="file" id="appendPicker" accept="application/pdf,image/png,image/jpeg,image/webp" multiple hidden />
+<div id="toast"></div>
+
+<script src="app.js?v=19"></script>
+</body>
+</html>
