@@ -1,19 +1,27 @@
 {
-  "version": "2.0.0",
+  "version": "2.0.1",
   "published_at": "2026-12-15",
   "download_url": "https://github.com/riology/pdf-studio/releases/download/v2.0.0/PDFStudio-Setup.exe",
   "sha256": "4766a9a67a9e773b5e9eb96b66020da3bbdc5f42fe4298bd2b06170206e824c4",
   "notes_url": "https://github.com/riology/pdf-studio/releases/tag/v2.0.0",
   "notice": {
-    "id": "welcome-2-0",
-    "active": false,
+    "id": "test-notice-201",
+    "active": true,
     "level": "info",
-    "title": "Announcement",
-    "message": "Welcome to PDF Studio 2.0! Edit this notice anytime in release/manifest.json to broadcast messages to all installed users.",
-    "link_label": "Release Notes",
+    "title": "Live Notice Test",
+    "message": "OTA updates and live announcements are working! Click the bell icon to test downloading v2.0.1.",
+    "link_label": "View Releases",
     "link_url": "https://github.com/riology/pdf-studio/releases"
   },
   "changelog": [
+    {
+      "version": "2.0.1",
+      "date": "2026-12-15",
+      "highlights": [
+        "OTA test update: verifies live GitHub manifest check, progress bar download, SHA-256 check, and silent Inno Setup relaunch.",
+        "Live announcement banner test active at top of the app."
+      ]
+    },
     {
       "version": "2.0.0",
       "date": "2026-12-15",
