@@ -49,6 +49,7 @@ from backend.text_edit import (
     edit_word_in_place,
     extract_editable_blocks,
     extract_page_words,
+    replace_matches_in_place,
 )
 from backend.updater import UpdateManager
 from backend.version import APP_VERSION
@@ -193,6 +194,17 @@ class FindReq(BaseModel):
     query: str
     page: int | None = None
     regex: bool = False
+    ignoreAccents: bool = True
+
+
+class ReplaceTextReq(BaseModel):
+    matches: list[dict[str, Any]]
+    replacement: str
+    font: str | None = None
+    bold: bool | None = None
+    italic: bool | None = None
+    size: float | None = None
+    color: str | None = None
 
 
 class BlankPageReq(BaseModel):
@@ -837,12 +849,40 @@ def find(doc_id: str, req: FindReq):
         raise HTTPException(400, "Empty query")
     pdf = doc.open()
     try:
-        hits = find_text(pdf, req.query, page_index=req.page, use_regex=req.regex)
+        hits = find_text(
+            pdf,
+            req.query,
+            page_index=req.page,
+            use_regex=req.regex,
+            ignore_accents=req.ignoreAccents,
+        )
     except re.error as exc:
         raise HTTPException(400, f"Invalid regex: {exc}") from exc
     finally:
         pdf.close()
     return {"hits": hits}
+
+
+@app.post("/api/docs/{doc_id}/replace-text")
+def replace_text(doc_id: str, req: ReplaceTextReq):
+    doc = get_doc(doc_id)
+    if not req.matches:
+        raise HTTPException(400, "No matches provided")
+    try:
+        payload, meta = replace_matches_in_place(
+            doc.current,
+            req.matches,
+            req.replacement,
+            font_family=req.font,
+            bold=req.bold,
+            italic=req.italic,
+            size=req.size,
+            color_hex=req.color,
+        )
+    except Exception as exc:
+        raise HTTPException(400, f"Replace failed: {exc}") from exc
+    info_dict = commit_doc(doc, payload)
+    return {"info": info_dict, "result": meta}
 
 
 @app.post("/api/docs/{doc_id}/undo")

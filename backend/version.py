@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 
-APP_VERSION = "2.0.1"
+APP_VERSION = "2.1.0"
 
 # Replace OWNER/REPO with your GitHub repository before publishing OTA releases,
 # or override at runtime via PDF_STUDIO_UPDATE_URL or the in-app Updates modal.
@@ -14,6 +14,16 @@ DEFAULT_MANIFEST_URL = os.environ.get(
 )
 
 LOCAL_CHANGELOG: list[dict] = [
+    {
+        "version": "2.1.0",
+        "date": "2026-12-15",
+        "highlights": [
+            "Fixed French & European accent font rendering — TrueType fonts now keep your selected font, Bold, and Italic for é, è, ê, ç, œ, €, « ».",
+            "Added 6 new French-friendly TrueType fonts: Palatino Linotype, Constantia, Candara, Corbel, Franklin Gothic, and Segoe Print.",
+            "Stronger word detection engine with Unicode NFC normalization, accent/kerning/elision merging, and span-level recovery.",
+            "Upgraded Find & Replace with accent-insensitive French search (é = e) and true in-place line-reflow editing with Font/Size/Bold/Italic/Color controls.",
+        ],
+    },
     {
         "version": "2.0.1",
         "date": "2026-12-15",

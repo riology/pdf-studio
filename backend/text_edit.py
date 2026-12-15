@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -100,6 +101,42 @@ FONT_FILE_CANDIDATES: dict[str, dict[tuple[bool, bool], list[str]]] = {
         (False, True): ["garait.ttf", "palai.ttf", "timesi.ttf"],
         (True, True): ["garabd.ttf", "palabi.ttf", "timesbi.ttf"],
     },
+    "palatino": {
+        (False, False): ["pala.ttf", "times.ttf"],
+        (True, False): ["palab.ttf", "timesbd.ttf"],
+        (False, True): ["palai.ttf", "timesi.ttf"],
+        (True, True): ["palabi.ttf", "timesbi.ttf"],
+    },
+    "constantia": {
+        (False, False): ["constan.ttf", "georgia.ttf", "times.ttf"],
+        (True, False): ["constanb.ttf", "georgiab.ttf", "timesbd.ttf"],
+        (False, True): ["constani.ttf", "georgiai.ttf", "timesi.ttf"],
+        (True, True): ["constanz.ttf", "georgiaz.ttf", "timesbi.ttf"],
+    },
+    "candara": {
+        (False, False): ["candara.ttf", "calibri.ttf", "arial.ttf"],
+        (True, False): ["candarab.ttf", "calibrib.ttf", "arialbd.ttf"],
+        (False, True): ["candarai.ttf", "calibrii.ttf", "ariali.ttf"],
+        (True, True): ["candaraz.ttf", "calibriz.ttf", "arialbi.ttf"],
+    },
+    "corbel": {
+        (False, False): ["corbel.ttf", "calibri.ttf", "arial.ttf"],
+        (True, False): ["corbelb.ttf", "calibrib.ttf", "arialbd.ttf"],
+        (False, True): ["corbeli.ttf", "calibrii.ttf", "ariali.ttf"],
+        (True, True): ["corbelz.ttf", "calibriz.ttf", "arialbi.ttf"],
+    },
+    "franklin": {
+        (False, False): ["framd.ttf", "arial.ttf"],
+        (True, False): ["framd.ttf", "arialbd.ttf"],
+        (False, True): ["framdit.ttf", "ariali.ttf"],
+        (True, True): ["framdit.ttf", "arialbi.ttf"],
+    },
+    "segoepr": {
+        (False, False): ["segoepr.ttf", "segoeui.ttf", "arial.ttf"],
+        (True, False): ["segoeprb.ttf", "segoeuib.ttf", "arialbd.ttf"],
+        (False, True): ["segoepr.ttf", "segoeuii.ttf", "ariali.ttf"],
+        (True, True): ["segoeprb.ttf", "segoeuiz.ttf", "arialbi.ttf"],
+    },
 }
 
 FONT_KEY_TO_BASE = {
@@ -109,10 +146,16 @@ FONT_KEY_TO_BASE = {
     "verdana": ("verdana", "helv"),
     "tahoma": ("tahoma", "helv"),
     "trebuchet": ("trebuchet", "helv"),
+    "candara": ("candara", "helv"),
+    "corbel": ("corbel", "helv"),
+    "franklin": ("franklin", "helv"),
+    "segoepr": ("segoepr", "helv"),
     "times": ("times", "times"),
     "georgia": ("georgia", "times"),
     "cambria": ("cambria", "times"),
     "garamond": ("garamond", "times"),
+    "palatino": ("palatino", "times"),
+    "constantia": ("constantia", "times"),
     "cour": ("courier", "cour"),
     "consolas": ("consolas", "cour"),
 }
@@ -132,7 +175,7 @@ def _get_font_index() -> dict[str, Path]:
             for dirpath, _, filenames in os.walk(root):
                 for fn in filenames:
                     low = fn.lower()
-                    if low.endswith((".ttf", ".otf")) and low not in idx:
+                    if low.endswith((".ttf", ".otf", ".ttc")) and low not in idx:
                         idx[low] = Path(dirpath) / fn
         except OSError:
             continue
@@ -158,8 +201,14 @@ def classify_font(raw_font: str, flags: int = 0) -> tuple[str, bool, bool]:
         ("cour", ("cour", "mono", "menlo", "code", "fixed")),
         ("georgia", ("georgia",)),
         ("cambria", ("cambria",)),
-        ("garamond", ("garamond", "palatino", "pala")),
+        ("palatino", ("palatino", "pala", "bookantiqua")),
+        ("constantia", ("constan", "constantia")),
+        ("garamond", ("garamond", "gara")),
         ("times", ("time", "tiro", "tibo", "tiit", "tibi", "serif")),
+        ("candara", ("candara",)),
+        ("corbel", ("corbel",)),
+        ("franklin", ("franklin", "framd")),
+        ("segoepr", ("segoepr", "segoeprint")),
         ("calibri", ("calibri", "carlito")),
         ("segoe", ("segoe",)),
         ("verdana", ("verdana",)),
@@ -173,13 +222,23 @@ def classify_font(raw_font: str, flags: int = 0) -> tuple[str, bool, bool]:
     return "helv", bold, italic
 
 
+def _font_supports_text(font: fitz.Font, text: str) -> bool:
+    """Return True if `font` has glyphs for every printable character in `text`."""
+    for ch in text:
+        if ch.isspace() or ord(ch) < 0x20:
+            continue
+        try:
+            if not font.has_glyph(ord(ch)):
+                return False
+        except Exception:  # noqa: BLE001
+            return False
+    return True
+
+
 def resolve_fitz_font(text: str, raw_font: str = "", family: str = "helv",
                       bold: bool = False, italic: bool = False) -> fitz.Font:
-    """Resolve the closest available fitz.Font. Respects explicit `family` overrides over `raw_font`."""
-    is_ascii = all(0x20 <= ord(c) <= 0x7E or c in "\n\t" for c in text)
-    if not is_ascii:
-        return pick_font(text)
-
+    """Resolve the closest available fitz.Font with full French/European Unicode glyph support."""
+    norm_text = unicodedata.normalize("NFC", text or "")
     fam = family if family in FONT_KEY_TO_BASE else "helv"
     cand_key, b14_fam = FONT_KEY_TO_BASE[fam]
     key = cand_key
@@ -192,16 +251,34 @@ def resolve_fitz_font(text: str, raw_font: str = "", family: str = "helv",
             key = raw_cand
 
     idx = _get_font_index()
+    # Try TrueType / OpenType system fonts first — these support full French & Latin Extended glyphs
     for cand in FONT_FILE_CANDIDATES.get(key, {}).get((bool(bold), bool(italic)), []):
         path = idx.get(cand.lower())
         if path and path.exists():
             try:
-                return fitz.Font(fontfile=str(path))
+                fobj = fitz.Font(fontfile=str(path))
+                if _font_supports_text(fobj, norm_text):
+                    return fobj
             except Exception:  # noqa: BLE001
                 continue
 
-    b14 = BASE14_MAP.get((b14_fam, bool(bold), bool(italic)), "helv")
-    return fitz.Font(b14)
+    # Fallback: try Arial / LiberationSans / DejaVuSans for Latin Extended (French, German, etc.)
+    for fallback_ttf in ("arial.ttf", "liberationSans-regular.ttf", "dejavusans.ttf"):
+        path = idx.get(fallback_ttf.lower())
+        if path and path.exists():
+            try:
+                fobj = fitz.Font(fontfile=str(path))
+                if _font_supports_text(fobj, norm_text):
+                    return fobj
+            except Exception:  # noqa: BLE001
+                continue
+
+    is_latin1 = all(ord(c) <= 0xFF or c in "\n\t" for c in norm_text)
+    if is_latin1:
+        b14 = BASE14_MAP.get((b14_fam, bool(bold), bool(italic)), "helv")
+        return fitz.Font(b14)
+
+    return pick_font(norm_text)
 
 
 def _sample_bg_hex(pix: fitz.Pixmap, rect: fitz.Rect, page_rect: fitz.Rect) -> str:
@@ -574,19 +651,90 @@ def _span_for_rect(pdict: dict, rect: fitz.Rect) -> dict[str, Any] | None:
     return best_span
 
 
+_ZERO_WIDTH_RE = re.compile(r"[\u200b\u200c\u200d\ufeff\u00ad]")
+_DIACRITIC_ONLY_RE = re.compile(r"^[\u0300-\u036f´`ˆ¨¸~^]+$")
+_FRENCH_ELISION_RE = re.compile(r"^(?:[cdjlmnst]|qu|jusqu|lorsqu|puisqu|presqu|quelqu)['’]$", re.IGNORECASE)
+
+
+def _normalize_word_text(text: str) -> str:
+    """Normalize decomposed Unicode (e.g. French NFD e+acute -> é) and strip invisible PDF artifacts."""
+    cleaned = _ZERO_WIDTH_RE.sub("", str(text or ""))
+    cleaned = cleaned.replace("\u00a0", " ").replace("\u202f", " ").strip()
+    return unicodedata.normalize("NFC", cleaned)
+
+
+def _merge_fragmented_line_words(words: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Merge split French accents, kerning micro-fragments, and split elisions on the same visual line."""
+    if len(words) <= 1:
+        return words
+
+    # Group into visual lines by vertical overlap / baseline proximity
+    lines: list[list[dict[str, Any]]] = []
+    for w in sorted(words, key=lambda x: (round(x["baselineY"] / 3.0), x["rect"][0])):
+        placed = False
+        for ln in lines:
+            ref = ln[0]
+            h = max(4.0, min(w["rect"][3] - w["rect"][1], ref["rect"][3] - ref["rect"][1]))
+            if abs(w["baselineY"] - ref["baselineY"]) <= max(2.2, h * 0.42):
+                ln.append(w)
+                placed = True
+                break
+        if not placed:
+            lines.append([w])
+
+    merged_all: list[dict[str, Any]] = []
+    for ln in lines:
+        ln.sort(key=lambda x: x["rect"][0])
+        buf: list[dict[str, Any]] = []
+        for cur in ln:
+            if not buf:
+                buf.append(cur)
+                continue
+            prev = buf[-1]
+            gap = cur["rect"][0] - prev["rect"][2]
+            min_fs = max(5.0, min(prev["size"], cur["size"]))
+            same_style = prev["font"] == cur["font"] and abs(prev["size"] - cur["size"]) <= 1.5
+            is_accent_frag = bool(_DIACRITIC_ONLY_RE.match(prev["text"]) or _DIACRITIC_ONLY_RE.match(cur["text"]))
+            is_elision_join = bool(_FRENCH_ELISION_RE.match(prev["text"])) and gap <= min_fs * 0.20
+            # Tiny kerning/diacritic gap inside a single word (common in French PDFs from LaTeX/Canva/Word)
+            is_micro_gap = same_style and (-min_fs * 0.35 <= gap <= max(0.85, min_fs * 0.13))
+            if is_accent_frag and gap <= min_fs * 0.30 or is_elision_join or is_micro_gap:
+                prev["text"] = _normalize_word_text(prev["text"] + cur["text"])
+                prev["rect"] = [
+                    round(min(prev["rect"][0], cur["rect"][0]), 2),
+                    round(min(prev["rect"][1], cur["rect"][1]), 2),
+                    round(max(prev["rect"][2], cur["rect"][2]), 2),
+                    round(max(prev["rect"][3], cur["rect"][3]), 2),
+                ]
+            else:
+                buf.append(cur)
+        merged_all.extend(buf)
+    return merged_all
+
+
 def extract_page_words(pdf: fitz.Document, page_index: int) -> list[dict[str, Any]]:
-    """Detect every word on the page with its exact bounding box, font, size, color, and block/line indices."""
+    """Detect every word on the page with NFC Unicode normalization, accent/kerning merging, and span recovery."""
     page = pdf[page_index]
-    pdict = page.get_text("dict")
+    text_flags = (
+        getattr(fitz, "TEXT_PRESERVE_LIGATURES", 1)
+        | getattr(fitz, "TEXT_PRESERVE_WHITESPACE", 2)
+        | getattr(fitz, "TEXT_DEHYPHENATE", 16)
+        | getattr(fitz, "TEXT_MEDIABOX_CLIP", 32)
+        | getattr(fitz, "TEXT_CLIP", 64)
+    )
+    pdict = page.get_text("dict", flags=text_flags)
     pix = page.get_pixmap(matrix=fitz.Matrix(1, 1), alpha=False, colorspace=fitz.csRGB)
-    raw_words = page.get_text("words")  # (x0, y0, x1, y1, word, block_no, line_no, word_no)
+    raw_words = page.get_text("words", flags=text_flags)  # (x0, y0, x1, y1, word, block_no, line_no, word_no)
 
     out: list[dict[str, Any]] = []
+    covered_rects: list[fitz.Rect] = []
     for idx, w in enumerate(raw_words):
         x0, y0, x1, y1, word_text, bno, lno, wno = w[0], w[1], w[2], w[3], w[4], int(w[5]), int(w[6]), int(w[7])
-        if not str(word_text).strip():
+        norm = _normalize_word_text(word_text)
+        if not norm:
             continue
         r = fitz.Rect(x0, y0, x1, y1)
+        covered_rects.append(r)
         span = _span_for_rect(pdict, r) or {}
         raw_font = str(span.get("font", "Helvetica"))
         flags = int(span.get("flags", 0))
@@ -603,7 +751,7 @@ def extract_page_words(pdf: fitz.Document, page_index: int) -> list[dict[str, An
             "blockNo": bno,
             "lineNo": lno,
             "wordNo": wno,
-            "text": str(word_text),
+            "text": norm,
             "rect": [round(x0, 2), round(y0, 2), round(x1, 2), round(y1, 2)],
             "baselineY": baseline_y,
             "rawFont": clean_pdf_font_name(raw_font),
@@ -614,6 +762,77 @@ def extract_page_words(pdf: fitz.Document, page_index: int) -> list[dict[str, An
             "color": color_hex,
             "bg": bg_hex,
         })
+
+    # Recovery pass: catch any visible text spans missed by get_text("words") (e.g., tight/clipped/special French glyphs)
+    next_bno = max((w["blockNo"] for w in out), default=-1) + 1
+    for b_idx, block in enumerate(pdict.get("blocks", [])):
+        if block.get("type") != 0:
+            continue
+        for l_idx, line in enumerate(block.get("lines", [])):
+            for span in line.get("spans", []):
+                stxt = _normalize_word_text(span.get("text", ""))
+                if not stxt:
+                    continue
+                sr = fitz.Rect(span["bbox"])
+                if sr.is_empty or sr.width < 1.0 or sr.height < 1.0:
+                    continue
+                # Check if at least 40% of this span is already covered by detected words
+                span_area = max(1.0, sr.width * sr.height)
+                overlap = 0.0
+                for cr in covered_rects:
+                    inter = sr & cr
+                    if not inter.is_empty:
+                        overlap += inter.width * inter.height
+                if overlap / span_area >= 0.35:
+                    continue
+
+                raw_font = str(span.get("font", "Helvetica"))
+                flags = int(span.get("flags", 0))
+                fam, bold, italic = classify_font(raw_font, flags)
+                size = round(float(span.get("size", max(6.0, sr.height * 0.85))), 2)
+                color_hex = int_color_to_hex(span.get("color"))
+                bg_hex = _sample_bg_hex(pix, sr, page.rect)
+                origin = span.get("origin")
+                baseline_y = round(float(origin[1]), 2) if origin and len(origin) >= 2 else round(sr.y1 - size * 0.2, 2)
+
+                parts = [p for p in stxt.split(" ") if p]
+                total_chars = max(1, sum(len(p) for p in parts) + max(0, len(parts) - 1))
+                cursor_x = sr.x0
+                for p_i, part in enumerate(parts):
+                    pw = sr.width * (len(part) / total_chars)
+                    pr = fitz.Rect(cursor_x, sr.y0, min(sr.x1, cursor_x + max(2.0, pw)), sr.y1)
+                    cursor_x = pr.x1 + sr.width * (1.0 / total_chars)
+                    covered_rects.append(pr)
+                    out.append({
+                        "id": f"w{page_index}_r{b_idx}_{l_idx}_{p_i}",
+                        "page": page_index,
+                        "blockNo": next_bno + b_idx,
+                        "lineNo": l_idx,
+                        "wordNo": p_i,
+                        "text": part,
+                        "rect": [round(pr.x0, 2), round(pr.y0, 2), round(pr.x1, 2), round(pr.y1, 2)],
+                        "baselineY": baseline_y,
+                        "rawFont": clean_pdf_font_name(raw_font),
+                        "font": fam,
+                        "bold": bold,
+                        "italic": italic,
+                        "size": size,
+                        "color": color_hex,
+                        "bg": bg_hex,
+                    })
+
+    # Merge any split French accents / micro-kerning fragments on the same visual line
+    out = _merge_fragmented_line_words(out)
+
+    # Re-assign clean sequential IDs and wordNos per (blockNo, lineNo) so edit_word_in_place always matches reliably
+    counters: dict[tuple[int, int], int] = {}
+    for idx, w in enumerate(out):
+        key = (w["blockNo"], w["lineNo"])
+        wno = counters.get(key, 0)
+        counters[key] = wno + 1
+        w["wordNo"] = wno
+        w["id"] = f"w{page_index}_{idx}"
+
     return out
 
 
@@ -1033,3 +1252,151 @@ def edit_word_in_place(
         return pdf.tobytes(garbage=4, deflate=True), meta
     finally:
         pdf.close()
+
+
+def replace_matches_in_place(
+    pdf_bytes: bytes,
+    matches: list[dict[str, Any]],
+    replacement: str,
+    *,
+    font_family: str | None = None,
+    bold: bool | None = None,
+    italic: bool | None = None,
+    size: float | None = None,
+    color_hex: str | None = None,
+) -> tuple[bytes, dict[str, Any]]:
+    """Replace one or more search matches using the true in-place word/paragraph reflow engine.
+
+    Matches are applied right-to-left, bottom-to-top per page so shifting words on a line
+    never invalidates earlier coordinates on that same line.
+    """
+    current = pdf_bytes
+    replaced = 0
+
+    # Sort matches: page ascending, then bottom-to-top, then right-to-left
+    ordered = sorted(
+        matches,
+        key=lambda m: (int(m.get("page", 0)), -float(m["rect"][1]), -float(m["rect"][0])),
+    )
+
+    for m in ordered:
+        pno = int(m.get("page", 0))
+        mrect = rect_of(m["rect"])
+        pdf = fitz.open(stream=current, filetype="pdf")
+        try:
+            if pno < 0 or pno >= pdf.page_count:
+                continue
+            words = extract_page_words(pdf, pno)
+        finally:
+            pdf.close()
+
+        # Find all detected words overlapping the search match rectangle
+        overlapping: list[dict[str, Any]] = []
+        for w in words:
+            wr = fitz.Rect(w["rect"])
+            inter = wr & mrect
+            if not inter.is_empty:
+                w_area = max(1.0, wr.width * wr.height)
+                if (inter.width * inter.height) / w_area >= 0.25 or inter.width >= min(wr.width, mrect.width) * 0.45:
+                    overlapping.append(w)
+
+        if len(overlapping) == 1:
+            w = overlapping[0]
+            # If the match was a substring inside a word (e.g. searching "fact" inside "facture"), preserve surrounding chars
+            match_txt = _normalize_word_text(m.get("text", ""))
+            word_txt = w["text"]
+            new_word_txt = replacement
+            if match_txt and len(match_txt) < len(word_txt):
+                idx = word_txt.lower().find(match_txt.lower())
+                if idx >= 0:
+                    new_word_txt = word_txt[:idx] + replacement + word_txt[idx + len(match_txt):]
+            current, _ = edit_word_in_place(
+                current,
+                page_index=pno,
+                block_no=w["blockNo"],
+                line_no=w["lineNo"],
+                word_no=w["wordNo"],
+                new_text=new_word_txt,
+                raw_font=None if font_family else w["rawFont"],
+                font_family=font_family or w["font"],
+                bold=bold if bold is not None else w["bold"],
+                italic=italic if italic is not None else w["italic"],
+                size=size if size is not None else w["size"],
+                color_hex=color_hex or w["color"],
+            )
+            replaced += 1
+        elif len(overlapping) > 1:
+            # Multi-word phrase match: check if all words are on the same visual line
+            overlapping.sort(key=lambda x: (round(x["baselineY"] / 3.0), x["rect"][0]))
+            first = overlapping[0]
+            last = overlapping[-1]
+            same_line = all(abs(w["baselineY"] - first["baselineY"]) <= max(3.0, first["size"] * 0.5) for w in overlapping)
+            if same_line:
+                # Delete trailing words right-to-left, then replace the first word with `replacement`
+                for extra in reversed(overlapping[1:]):
+                    current, _ = edit_word_in_place(
+                        current,
+                        page_index=pno,
+                        block_no=extra["blockNo"],
+                        line_no=extra["lineNo"],
+                        word_no=extra["wordNo"],
+                        new_text="",
+                    )
+                current, _ = edit_word_in_place(
+                    current,
+                    page_index=pno,
+                    block_no=first["blockNo"],
+                    line_no=first["lineNo"],
+                    word_no=first["wordNo"],
+                    new_text=replacement,
+                    raw_font=None if font_family else first["rawFont"],
+                    font_family=font_family or first["font"],
+                    bold=bold if bold is not None else first["bold"],
+                    italic=italic if italic is not None else first["italic"],
+                    size=size if size is not None else first["size"],
+                    color_hex=color_hex or first["color"],
+                )
+            else:
+                # Multi-line phrase: use true paragraph block editor
+                union = [
+                    min(w["rect"][0] for w in overlapping),
+                    min(w["rect"][1] for w in overlapping),
+                    max(w["rect"][2] for w in overlapping),
+                    max(w["rect"][3] for w in overlapping),
+                ]
+                current, _ = edit_text_block(
+                    current,
+                    page_index=pno,
+                    orig_rect_raw=union,
+                    target_rect_raw=union,
+                    text=replacement,
+                    raw_font="" if font_family else first["rawFont"],
+                    font_family=font_family or first["font"],
+                    bold=bold if bold is not None else first["bold"],
+                    italic=italic if italic is not None else first["italic"],
+                    size=size if size is not None else first["size"],
+                    color_hex=color_hex or first["color"],
+                    bg_hex=first["bg"],
+                    layout_mode="autofit",
+                )
+            replaced += 1
+        else:
+            # Fallback to paragraph block edit at exact match rect
+            current, _ = edit_text_block(
+                current,
+                page_index=pno,
+                orig_rect_raw=m["rect"],
+                target_rect_raw=m["rect"],
+                text=replacement,
+                raw_font="" if font_family else str(m.get("rawFont", "")),
+                font_family=font_family or str(m.get("font", "helv")),
+                bold=bool(bold if bold is not None else m.get("bold", False)),
+                italic=bool(italic if italic is not None else m.get("italic", False)),
+                size=float(size if size is not None else m.get("size", 11.0)),
+                color_hex=color_hex or str(m.get("color", "#111318")),
+                bg_hex=str(m.get("bg", "#ffffff")),
+                layout_mode="autofit",
+            )
+            replaced += 1
+
+    return current, {"replaced": replaced}

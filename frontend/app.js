@@ -45,6 +45,8 @@ const S = {
   hits: [],
   activeHit: null,
   searchRegex: false,
+  searchIgnoreAccents: true,
+  searchQuery: '',
   editMode: 'words', // 'words' | 'blocks' | 'find'
   words: [],
   hoverWord: null,
@@ -87,6 +89,9 @@ const FONT_GROUPS = [
       { id: 'helv', label: 'Helvetica / Arial', css: 'Helvetica, Arial, sans-serif' },
       { id: 'calibri', label: 'Calibri', css: 'Calibri, "Segoe UI", sans-serif' },
       { id: 'segoe', label: 'Segoe UI', css: '"Segoe UI", Arial, sans-serif' },
+      { id: 'candara', label: 'Candara (FR)', css: 'Candara, Calibri, sans-serif' },
+      { id: 'corbel', label: 'Corbel (FR)', css: 'Corbel, Calibri, sans-serif' },
+      { id: 'franklin', label: 'Franklin Gothic', css: '"Franklin Gothic Medium", Arial, sans-serif' },
       { id: 'verdana', label: 'Verdana', css: 'Verdana, Geneva, sans-serif' },
       { id: 'tahoma', label: 'Tahoma', css: 'Tahoma, Geneva, sans-serif' },
       { id: 'trebuchet', label: 'Trebuchet MS', css: '"Trebuchet MS", Helvetica, sans-serif' },
@@ -96,16 +101,19 @@ const FONT_GROUPS = [
     label: 'Serif',
     fonts: [
       { id: 'times', label: 'Times New Roman', css: '"Times New Roman", Times, serif' },
+      { id: 'palatino', label: 'Palatino Linotype (FR)', css: '"Palatino Linotype", "Book Antiqua", serif' },
+      { id: 'constantia', label: 'Constantia (FR)', css: 'Constantia, Georgia, serif' },
       { id: 'georgia', label: 'Georgia', css: 'Georgia, serif' },
       { id: 'cambria', label: 'Cambria', css: 'Cambria, Georgia, serif' },
-      { id: 'garamond', label: 'Garamond / Palatino', css: 'Garamond, "Palatino Linotype", serif' },
+      { id: 'garamond', label: 'Garamond', css: 'Garamond, "Palatino Linotype", serif' },
     ],
   },
   {
-    label: 'Monospace',
+    label: 'Monospace & Script',
     fonts: [
       { id: 'cour', label: 'Courier New', css: '"Courier New", Courier, monospace' },
       { id: 'consolas', label: 'Consolas', css: 'Consolas, "Courier New", monospace' },
+      { id: 'segoepr', label: 'Segoe Print (FR)', css: '"Segoe Print", "Bradley Hand", cursive' },
     ],
   },
 ];
@@ -2511,10 +2519,15 @@ function renderPanel() {
           <div class="info-card">${esc(tr('blockTip'))}</div>`;
       }
     } else {
-      html += `<div class="field-row"><input type="text" id="q" placeholder="${esc(tr('findPh'))}" /></div>
-        <label class="field-row" style="justify-content:flex-start;gap:8px">
-          <input type="checkbox" id="qRegex" ${S.searchRegex ? 'checked' : ''} /> ${esc(tr('regexMatch'))}
-        </label>
+      html += `<div class="field-row"><input type="text" id="q" value="${esc(S.searchQuery || '')}" placeholder="${esc(tr('findPh'))}" /></div>
+        <div class="field-row" style="justify-content:flex-start;gap:12px;flex-wrap:wrap">
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer">
+            <input type="checkbox" id="qAccents" ${S.searchIgnoreAccents ? 'checked' : ''} /> ${S.lang === 'fr' ? 'Ignorer accents (é = e)' : 'Ignore accents (é = e)'}
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer">
+            <input type="checkbox" id="qRegex" ${S.searchRegex ? 'checked' : ''} /> ${esc(tr('regexMatch'))}
+          </label>
+        </div>
         <div class="hits" id="hits"><div class="empty">${esc(tr('typeToSearch'))}</div></div>
         <div id="replaceBox"></div>`;
     }
@@ -2897,9 +2910,11 @@ function bindPanel(t) {
     } else if (S.editMode === 'find') {
       const q = $('#q');
       const qr = $('#qRegex');
+      const qa = $('#qAccents');
       let timer;
-      q.oninput = () => { clearTimeout(timer); timer = setTimeout(() => runSearch(q.value), 250); };
+      q.oninput = () => { S.searchQuery = q.value; clearTimeout(timer); timer = setTimeout(() => runSearch(q.value), 220); };
       qr.onchange = () => { S.searchRegex = qr.checked; if (q.value) runSearch(q.value); };
+      if (qa) qa.onchange = () => { S.searchIgnoreAccents = qa.checked; if (q.value) runSearch(q.value); };
       q.focus();
       renderHits();
       renderReplaceBox();
@@ -3102,6 +3117,7 @@ function trimCanvas(pad) {
 
 /* ---------------------------------------------------------------- search -- */
 async function runSearch(query) {
+  S.searchQuery = query || '';
   S.hits = [];
   S.activeHit = null;
   if (!query || !query.trim()) { renderHits(); renderReplaceBox(); drawOverlay(); return; }
@@ -3109,9 +3125,10 @@ async function runSearch(query) {
     const res = await api(`/api/docs/${S.doc.id}/find`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query, regex: S.searchRegex }),
+      body: JSON.stringify({ query, regex: S.searchRegex, ignoreAccents: S.searchIgnoreAccents }),
     });
     S.hits = res.hits;
+    if (S.hits.length) S.activeHit = S.hits[0];
     renderHits();
     renderReplaceBox();
     drawOverlay();
@@ -3143,40 +3160,76 @@ function renderHits() {
 function renderReplaceBox() {
   const box = $('#replaceBox');
   if (!box) return;
+  const fr = S.lang === 'fr';
   if (!S.activeHit) {
     box.innerHTML = S.hits.length
-      ? `<p class="hint">Found <b>${S.hits.length}</b> match(es). Pick one above to replace it.</p>`
-      : '<p class="hint">Pick a match above (or click it on the page) to retype it.</p>';
+      ? `<p class="hint">${fr ? `<b>${S.hits.length}</b> résultat(s) trouvé(s). Sélectionnez-en un ci-dessus pour le modifier.` : `Found <b>${S.hits.length}</b> match(es). Pick one above to edit in place.`}</p>`
+      : `<p class="hint">${fr ? 'Sélectionnez un résultat ci-dessus (ou cliquez dessus sur la page) pour le modifier sur place.' : 'Pick a match above (or click it on the page) to edit in place.'}</p>`;
     return;
   }
   const h = S.activeHit;
-  box.innerHTML = `<h4 style="margin-top:4px">Replace “${esc(h.text)}” (p${h.page + 1})</h4>
+  const styleState = {
+    font: h.font || 'helv',
+    bold: !!h.bold,
+    italic: !!h.italic,
+    size: h.size || 11,
+    color: h.color || '#111318',
+    overrideStyle: false,
+  };
+  box.innerHTML = `<h4 style="margin-top:4px">${fr ? 'Modifier' : 'Edit'} “${esc(h.text)}” (p${h.page + 1})</h4>
     <div class="field-row"><input type="text" id="repl" value="${esc(h.text)}" /></div>
     <div class="field-row">
-      <button class="btn primary sm" id="doReplace" style="flex:1">Replace this</button>
-      <button class="btn sm" id="doReplaceAll">Replace all (${S.hits.length})</button>
+      <select id="replFont" style="flex:1">${fontOptionsHtml(styleState.font)}</select>
+      <input type="number" id="replSize" min="5" max="96" step="0.5" value="${styleState.size}" style="width:62px" title="${fr ? 'Taille (pt)' : 'Font size (pt)'}" />
     </div>
-    <p class="hint">Detected style: ${esc(h.font || 'helv')} ${h.size}pt (${esc(h.color || '#111318')}).</p>`;
-  const makeItem = (hit, text) => ({
-    type: 'textedit', page: hit.page,
-    rect: [hit.rect[0], hit.rect[1], Math.max(hit.rect[2], hit.rect[0] + text.length * hit.size * 0.52), hit.rect[3] + 1],
-    text, size: hit.size, color: hit.color || '#111318', font: hit.font || 'helv',
-  });
-  $('#doReplace').onclick = () => {
-    const text = $('#repl').value;
-    if (!text.trim()) return;
-    pushItem(makeItem(h, text));
-    S.activeHit = null;
-    renderReplaceBox();
-    toast('Replacement queued — press Save');
-  };
-  $('#doReplaceAll').onclick = () => {
-    const text = $('#repl').value;
-    if (!text.trim()) return;
-    S.hits.forEach((hit) => pushItem(makeItem(hit, text)));
-    S.activeHit = null;
-    renderReplaceBox();
-    toast(`Queued ${S.hits.length} replacements — press Save`);
+    <div class="field-row" style="gap:6px">
+      <button type="button" class="btn sm ${styleState.bold ? 'primary' : 'ghost'}" id="replBold" style="font-weight:700;min-width:32px">B</button>
+      <button type="button" class="btn sm ${styleState.italic ? 'primary' : 'ghost'}" id="replItalic" style="font-style:italic;min-width:32px">I</button>
+      <input type="color" id="replColor" value="${esc(styleState.color)}" style="width:32px;height:28px;padding:1px;border-radius:6px" />
+      <span class="hint" style="margin:0;font-size:11px;flex:1;text-align:right">${esc(h.rawFont || styleState.font)}</span>
+    </div>
+    <div class="field-row">
+      <button class="btn primary sm" id="doReplace" style="flex:1">${fr ? 'Remplacer' : 'Replace this'}</button>
+      <button class="btn sm" id="doReplaceAll">${fr ? `Tout (${S.hits.length})` : `Replace all (${S.hits.length})`}</button>
+    </div>
+    <p class="hint" style="margin-top:4px">${fr ? 'Remplacement réel sur place avec ajustement automatique de la ligne (Ctrl+Z pour annuler).' : 'True in-place replacement with automatic line reflow & table protection (Ctrl+Z to undo).'}</p>`;
+
+  $('#replFont').onchange = (e) => { styleState.font = e.target.value; styleState.overrideStyle = true; };
+  $('#replSize').onchange = (e) => { styleState.size = Math.max(5, Math.min(96, parseFloat(e.target.value) || h.size)); styleState.overrideStyle = true; };
+  $('#replColor').onchange = (e) => { styleState.color = e.target.value; styleState.overrideStyle = true; };
+  $('#replBold').onclick = (e) => { styleState.bold = !styleState.bold; styleState.overrideStyle = true; e.currentTarget.classList.toggle('primary', styleState.bold); e.currentTarget.classList.toggle('ghost', !styleState.bold); };
+  $('#replItalic').onclick = (e) => { styleState.italic = !styleState.italic; styleState.overrideStyle = true; e.currentTarget.classList.toggle('primary', styleState.italic); e.currentTarget.classList.toggle('ghost', !styleState.italic); };
+
+  async function applyReplace(targetMatches) {
+    const replacement = $('#repl').value;
+    busy(true);
+    try {
+      const body = { matches: targetMatches, replacement };
+      if (styleState.overrideStyle) {
+        body.font = styleState.font;
+        body.bold = styleState.bold;
+        body.italic = styleState.italic;
+        body.size = styleState.size;
+        body.color = styleState.color;
+      }
+      const res = await api(`/api/docs/${S.doc.id}/replace-text`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      adopt(res.info);
+      const count = res.result?.replaced ?? targetMatches.length;
+      toast(fr ? `${count} remplacement(s) appliqué(s)` : `Replaced ${count} match(es) in place`);
+      const qVal = $('#q')?.value || S.searchQuery;
+      if (qVal && qVal.trim()) await runSearch(qVal);
+      else { S.hits = []; S.activeHit = null; renderHits(); renderReplaceBox(); drawOverlay(); }
+    } catch (e) { toast(e.message, 'err'); } finally { busy(false); }
+  }
+
+  $('#doReplace').onclick = () => applyReplace([h]);
+  $('#doReplaceAll').onclick = () => applyReplace(S.hits);
+  $('#repl').onkeydown = (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); applyReplace([h]); }
   };
 }
 

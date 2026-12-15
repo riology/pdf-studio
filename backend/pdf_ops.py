@@ -7,6 +7,7 @@ import datetime
 import io
 import math
 import re
+import unicodedata
 import zipfile
 from typing import Any
 
@@ -249,8 +250,9 @@ def draw_text(
         return
 
     rot = float(angle or 0.0)
-    # Use TextWriter with real TrueType/Base-14 font whenever rich font OR rotation is used
-    if family not in ("helv", "times", "cour") or abs(rot) > 0.1:
+    has_non_ascii = any(ord(c) > 0x7E for c in text)
+    # Use TextWriter with real TrueType/Base-14 font whenever French/Unicode, rich font, or rotation is used
+    if has_non_ascii or family not in ("helv", "times", "cour") or abs(rot) > 0.1:
         from backend.text_edit import resolve_fitz_font
         font = resolve_fitz_font(text, family=family, bold=bold, italic=italic)
         fs = size or max(6.0, min(28.0, rect.height * 0.72))
@@ -553,52 +555,109 @@ def _span_style_at(page_dict: dict, rect: fitz.Rect) -> tuple[float, str, str]:
     return best
 
 
+def _fold_accents(text: str) -> str:
+    """Fold French/European diacritics for accent-insensitive search (é -> e, ç -> c, œ -> oe)."""
+    s = unicodedata.normalize("NFD", str(text or ""))
+    s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
+    return s.replace("œ", "oe").replace("Œ", "OE").replace("æ", "ae").replace("Æ", "AE").lower()
+
+
 def find_text(pdf: fitz.Document, query: str, page_index: int | None = None,
-              use_regex: bool = False) -> list[dict[str, Any]]:
-    q = query.strip()
+              use_regex: bool = False, ignore_accents: bool = True) -> list[dict[str, Any]]:
+    """Strong Unicode & French-aware search returning full word/style metadata for true in-place replacement."""
+    from backend.text_edit import extract_page_words
+
+    q = unicodedata.normalize("NFC", query.strip())
     if not q:
         return []
     pages = [page_index] if page_index is not None else list(range(pdf.page_count))
     hits: list[dict[str, Any]] = []
+    q_norm = _fold_accents(q) if ignore_accents else q.lower()
     pattern = re.compile(q, re.IGNORECASE) if use_regex else None
+    pattern_folded = re.compile(q_norm, re.IGNORECASE) if (use_regex and ignore_accents) else None
+    q_tokens = [tok for tok in q_norm.split() if tok]
+
+    def _hit_from_words(pno: int, wlist: list[dict[str, Any]], matched_text: str) -> dict[str, Any]:
+        first = wlist[0]
+        rect = [
+            round(min(w["rect"][0] for w in wlist), 2),
+            round(min(w["rect"][1] for w in wlist), 2),
+            round(max(w["rect"][2] for w in wlist), 2),
+            round(max(w["rect"][3] for w in wlist), 2),
+        ]
+        return {
+            "page": pno,
+            "text": matched_text,
+            "rect": rect,
+            "size": first["size"],
+            "color": first["color"],
+            "bg": first["bg"],
+            "font": first["font"],
+            "rawFont": first["rawFont"],
+            "bold": first["bold"],
+            "italic": first["italic"],
+            "baselineY": first["baselineY"],
+            "blockNo": first["blockNo"],
+            "lineNo": first["lineNo"],
+            "wordNo": first["wordNo"],
+            "wordCount": len(wlist),
+        }
 
     for pno in pages:
         if pno < 0 or pno >= pdf.page_count:
             continue
-        page = pdf[pno]
-        pdict = page.get_text("dict")
+        words = extract_page_words(pdf, pno)
+        if not words:
+            continue
+
+        # Sort in natural reading order (line by line, left to right)
+        ordered = sorted(words, key=lambda w: (w["blockNo"], round(w["baselineY"] / 3.0), w["rect"][0]))
 
         if use_regex and pattern is not None:
-            for w in page.get_text("words"):
-                x0, y0, x1, y1, word = w[0], w[1], w[2], w[3], w[4]
-                if pattern.search(word):
-                    r = fitz.Rect(x0, y0, x1, y1)
-                    fs, color_hex, fam = _span_style_at(pdict, r)
-                    hits.append({
-                        "page": pno,
-                        "text": word,
-                        "rect": [round(x0, 2), round(y0, 2), round(x1, 2), round(y1, 2)],
-                        "size": fs,
-                        "color": color_hex,
-                        "font": fam,
-                    })
+            for w in ordered:
+                wtxt = w["text"]
+                m = pattern.search(wtxt)
+                if not m and pattern_folded is not None:
+                    m = pattern_folded.search(_fold_accents(wtxt))
+                if m:
+                    hits.append(_hit_from_words(pno, [w], wtxt))
+                    if len(hits) >= 300:
+                        return hits
+        elif len(q_tokens) <= 1:
+            # Single-word or substring search (supports French accents, elisions like l'école, etc.)
+            for w in ordered:
+                wtxt = w["text"]
+                hay = _fold_accents(wtxt) if ignore_accents else wtxt.lower()
+                if q_norm in hay:
+                    hits.append(_hit_from_words(pno, [w], wtxt))
                     if len(hits) >= 300:
                         return hits
         else:
-            rects = page.search_for(q)
-            for r in rects:
-                matched = page.get_textbox(r).strip() or q
-                fs, color_hex, fam = _span_style_at(pdict, r)
-                hits.append({
-                    "page": pno,
-                    "text": matched,
-                    "rect": [round(r.x0, 2), round(r.y0, 2), round(r.x1, 2), round(r.y1, 2)],
-                    "size": fs,
-                    "color": color_hex,
-                    "font": fam,
-                })
-                if len(hits) >= 300:
-                    return hits
+            # Multi-word phrase search across consecutive words in reading order
+            n = len(q_tokens)
+            for i in range(0, len(ordered) - n + 1):
+                window = ordered[i:i + n]
+                win_norms = [(_fold_accents(w["text"]) if ignore_accents else w["text"].lower()) for w in window]
+                # Exact/substring match for first and last tokens, exact for interior tokens
+                ok = True
+                for j, qt in enumerate(q_tokens):
+                    if j == 0:
+                        if not (win_norms[j].endswith(qt) or qt in win_norms[j]):
+                            ok = False
+                            break
+                    elif j == n - 1:
+                        if not (win_norms[j].startswith(qt) or qt in win_norms[j]):
+                            ok = False
+                            break
+                    else:
+                        if win_norms[j] != qt and qt not in win_norms[j]:
+                            ok = False
+                            break
+                if ok:
+                    matched_phrase = " ".join(w["text"] for w in window)
+                    hits.append(_hit_from_words(pno, window, matched_phrase))
+                    if len(hits) >= 300:
+                        return hits
     return hits
 
 

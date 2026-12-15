@@ -1,9 +1,9 @@
 {
-  "version": "2.0.1",
+  "version": "2.1.0",
   "published_at": "2026-12-15",
-  "download_url": "https://github.com/riology/pdf-studio/releases/download/v2.0.1/PDFStudio-Setup.exe",
-  "sha256": "6a49c5eaed571434c9689c80bec34b9060c78dec16f6e67d2220a874c6997408",
-  "notes_url": "https://github.com/riology/pdf-studio/releases/tag/v2.0.1",
+  "download_url": "https://github.com/riology/pdf-studio/releases/download/v2.1.0/PDFStudio-Setup.exe",
+  "sha256": "ee41dcf2505374709a052ac68d10dbe02299c1be3b45dbf233bec8df97bd4635",
+  "notes_url": "https://github.com/riology/pdf-studio/releases/tag/v2.1.0",
   "notice": {
     "id": "none",
     "active": false,
@@ -14,6 +14,16 @@
     "link_url": ""
   },
   "changelog": [
+    {
+      "version": "2.1.0",
+      "date": "2026-12-15",
+      "highlights": [
+        "Fixed French & European accent font rendering — TrueType fonts now keep your selected font, Bold, and Italic for é, è, ê, ç, œ, €, « ».",
+        "Added 6 new French-friendly TrueType fonts: Palatino Linotype, Constantia, Candara, Corbel, Franklin Gothic, and Segoe Print.",
+        "Stronger word detection engine with Unicode NFC normalization, accent/kerning/elision merging, and span-level recovery.",
+        "Upgraded Find & Replace with accent-insensitive French search (é = e) and true in-place line-reflow editing with Font/Size/Bold/Italic/Color controls."
+      ]
+    },
     {
       "version": "2.0.1",
       "date": "2026-12-15",
