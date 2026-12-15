@@ -1,9 +1,9 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "published_at": "2026-12-15",
-  "download_url": "https://github.com/riology/pdf-studio/releases/download/v2.1.0/PDFStudio-Setup.exe",
-  "sha256": "ee41dcf2505374709a052ac68d10dbe02299c1be3b45dbf233bec8df97bd4635",
-  "notes_url": "https://github.com/riology/pdf-studio/releases/tag/v2.1.0",
+  "download_url": "https://github.com/riology/pdf-studio/releases/download/v2.2.0/PDFStudio-Setup.exe",
+  "sha256": "ac5f972337869b00c9b701d6ce47365c77eb05ed4cedeb4b0793d733191935ea",
+  "notes_url": "https://github.com/riology/pdf-studio/releases/tag/v2.2.0",
   "notice": {
     "id": "none",
     "active": false,
@@ -14,6 +14,15 @@
     "link_url": ""
   },
   "changelog": [
+    {
+      "version": "2.2.0",
+      "date": "2026-12-15",
+      "highlights": [
+        "New Hybrid PDF Translate tool: translate clicked paragraphs (with live editable preview), current page, or full PDF in place while preserving fonts, colors, tables, and images.",
+        "Built-in Free translation across 21 languages + Auto-detect (no API key required) plus optional Pro BYOK engines (DeepL, Gemini AI, OpenAI) with local API key storage.",
+        "Full English & French UI support and one-click Ctrl+Z Undo for all translations."
+      ]
+    },
     {
       "version": "2.1.0",
       "date": "2026-12-15",

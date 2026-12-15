@@ -31,7 +31,7 @@ def test_updater_check_notice_and_sha256_download(tmp_path: Path):
     manifest_file.write_text(
         json.dumps(
             {
-                "version": "2.1.0",
+                "version": "9.9.0",
                 "published_at": "2026-12-20",
                 "download_url": fake_exe.as_uri(),
                 "sha256": good_sha,
@@ -40,10 +40,10 @@ def test_updater_check_notice_and_sha256_download(tmp_path: Path):
                     "active": True,
                     "level": "warn",
                     "title": "Heads up",
-                    "message": "Update 2.1.0 is live!",
+                    "message": "Update 9.9.0 is live!",
                 },
                 "changelog": [
-                    {"version": "2.1.0", "date": "2026-12-20", "highlights": ["Faster rendering"]}
+                    {"version": "9.9.0", "date": "2026-12-20", "highlights": ["Faster rendering"]}
                 ],
             }
         ),
@@ -54,9 +54,9 @@ def test_updater_check_notice_and_sha256_download(tmp_path: Path):
     mgr.set_manifest_url(manifest_file.as_uri())
     st = mgr.check()
     assert st["updateAvailable"] is True
-    assert st["latest"]["version"] == "2.1.0"
+    assert st["latest"]["version"] == "9.9.0"
     assert st["notice"]["id"] == "notice-21"
-    assert st["changelog"][0]["version"] == "2.1.0"
+    assert st["changelog"][0]["version"] == "9.9.0"
 
     # Dismiss notice
     st2 = mgr.dismiss_notice("notice-21")

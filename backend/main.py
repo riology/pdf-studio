@@ -51,6 +51,13 @@ from backend.text_edit import (
     extract_page_words,
     replace_matches_in_place,
 )
+from backend.translate import (
+    ENGINES as TRANSLATE_ENGINES,
+    SUPPORTED_LANGUAGES as TRANSLATE_LANGUAGES,
+    TranslatorKeyStore,
+    translate_pdf_in_place,
+    translate_text,
+)
 from backend.updater import UpdateManager
 from backend.version import APP_VERSION
 
@@ -75,6 +82,7 @@ DOC_TTL_HOURS = float(os.environ.get("PDF_STUDIO_TTL_HOURS", "168"))  # 7 days d
 DOCS = DocStore(DATA_DIR, max_versions=MAX_VERSIONS)
 RENDER_CACHE = RenderCache(limit=RENDER_CACHE_LIMIT)
 UPDATER = UpdateManager(DATA_DIR)
+TRANSLATE_KEYS = TranslatorKeyStore(DATA_DIR)
 
 
 @asynccontextmanager
@@ -959,6 +967,79 @@ def updater_install():
         return UPDATER.launch_installer()
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+class TranslateKeyReq(BaseModel):
+    engine: str
+    apiKey: str = ""
+
+
+class TranslatePreviewReq(BaseModel):
+    text: str
+    source: str = "auto"
+    target: str = "fr"
+    engine: str = "free"
+    apiKey: str = ""
+
+
+class TranslateDocReq(BaseModel):
+    scope: str = "page"  # "block" | "page" | "document"
+    page: int = 0
+    blockRect: list[float] | None = None
+    translatedText: str | None = None
+    source: str = "auto"
+    target: str = "fr"
+    engine: str = "free"
+    apiKey: str = ""
+
+
+@app.get("/api/translate/config")
+def translate_config():
+    return {
+        "languages": TRANSLATE_LANGUAGES,
+        "engines": TRANSLATE_ENGINES,
+        "keys": TRANSLATE_KEYS.configured_map(),
+    }
+
+
+@app.post("/api/translate/config")
+def translate_save_key(req: TranslateKeyReq):
+    if req.engine not in ("deepl", "gemini", "openai"):
+        raise HTTPException(400, "Unsupported engine for API key")
+    TRANSLATE_KEYS.set(req.engine, req.apiKey)
+    return {"keys": TRANSLATE_KEYS.configured_map()}
+
+
+@app.post("/api/translate/preview")
+def translate_preview(req: TranslatePreviewReq):
+    key = (req.apiKey or "").strip() or TRANSLATE_KEYS.get(req.engine)
+    try:
+        out = translate_text(req.text, source=req.source, target=req.target, engine=req.engine, api_key=key)
+    except Exception as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"translated": out}
+
+
+@app.post("/api/docs/{doc_id}/translate")
+def translate_doc(doc_id: str, req: TranslateDocReq):
+    doc = get_doc(doc_id)
+    key = (req.apiKey or "").strip() or TRANSLATE_KEYS.get(req.engine)
+    try:
+        payload, meta = translate_pdf_in_place(
+            doc.current,
+            scope=req.scope,
+            page_index=req.page,
+            block_rect=req.blockRect,
+            translated_override=req.translatedText,
+            source=req.source,
+            target=req.target,
+            engine=req.engine,
+            api_key=key,
+        )
+    except Exception as exc:
+        raise HTTPException(400, f"Translation failed: {exc}") from exc
+    info_dict = commit_doc(doc, payload)
+    return {"info": info_dict, "result": meta}
 
 
 if SAMPLES_DIR.exists():

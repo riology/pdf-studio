@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 
-APP_VERSION = "2.1.0"
+APP_VERSION = "2.2.0"
 
 # Replace OWNER/REPO with your GitHub repository before publishing OTA releases,
 # or override at runtime via PDF_STUDIO_UPDATE_URL or the in-app Updates modal.
@@ -14,6 +14,15 @@ DEFAULT_MANIFEST_URL = os.environ.get(
 )
 
 LOCAL_CHANGELOG: list[dict] = [
+    {
+        "version": "2.2.0",
+        "date": "2026-12-15",
+        "highlights": [
+            "New Hybrid PDF Translate tool: translate clicked paragraphs (with live editable preview), current page, or full PDF in place while preserving fonts, colors, tables, and images.",
+            "Built-in Free translation across 21 languages + Auto-detect (no API key required) plus optional Pro BYOK engines (DeepL, Gemini AI, OpenAI) with local API key storage.",
+            "Full English & French UI support and one-click Ctrl+Z Undo for all translations.",
+        ],
+    },
     {
         "version": "2.1.0",
         "date": "2026-12-15",

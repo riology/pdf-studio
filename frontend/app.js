@@ -47,6 +47,12 @@ const S = {
   searchRegex: false,
   searchIgnoreAccents: true,
   searchQuery: '',
+  txSource: 'auto',
+  txTarget: 'fr',
+  txEngine: 'free',
+  txConfig: null,
+  txBlock: null,
+  txPreview: '',
   editMode: 'words', // 'words' | 'blocks' | 'find'
   words: [],
   hoverWord: null,
@@ -170,7 +176,7 @@ const I18N = {
     tools: {
       select: 'Select', edit: 'Edit Text', highlight: 'Highlight', text: 'Text',
       ink: 'Draw', sign: 'Sign', shape: 'Shapes', stamp: 'Stamp & Image',
-      redact: 'Redact', form: 'Forms', crop: 'Crop & Resize', tools: 'Document Tools',
+      redact: 'Redact', form: 'Forms', crop: 'Crop & Resize', translate: 'Translate', tools: 'Document Tools',
     },
     tips: {
       select: 'Select/move items or copy text',
@@ -184,6 +190,7 @@ const I18N = {
       redact: 'Permanently remove content',
       form: 'Fill or create form fields',
       crop: 'Crop or resize pages',
+      translate: 'Translate paragraphs, pages, or entire PDF in place',
       tools: 'Watermark, split, compress, protect, export, OCR',
     },
     pGettingStarted: 'Getting started',
@@ -317,7 +324,7 @@ const I18N = {
     tools: {
       select: 'Sélect.', edit: 'Éditer', highlight: 'Surligner', text: 'Texte',
       ink: 'Dessin', sign: 'Signer', shape: 'Formes', stamp: 'Tampon & Image',
-      redact: 'Biffer', form: 'Formulaires', crop: 'Rogner', tools: 'Outils PDF',
+      redact: 'Biffer', form: 'Formulaires', crop: 'Rogner', translate: 'Traduire', tools: 'Outils PDF',
     },
     tips: {
       select: 'Sélectionner/déplacer des éléments ou copier du texte',
@@ -331,6 +338,7 @@ const I18N = {
       redact: 'Supprimer définitivement du contenu',
       form: 'Remplir ou créer des champs de formulaire',
       crop: 'Rogner ou redimensionner les pages',
+      translate: 'Traduire un paragraphe, une page ou tout le PDF sur place',
       tools: 'Filigrane, diviser, compresser, protéger, exporter, OCR',
     },
     pGettingStarted: 'Démarrage',
@@ -433,7 +441,7 @@ function tr(key) {
 }
 
 const PRIMARY_TOOL_IDS = ['select', 'edit', 'highlight', 'text', 'ink', 'sign'];
-const MORE_TOOL_IDS = ['shape', 'stamp', 'redact', 'form', 'crop', 'tools'];
+const MORE_TOOL_IDS = ['translate', 'shape', 'stamp', 'redact', 'form', 'crop', 'tools'];
 
 /* ------------------------------------------------------------------ icons -- */
 const ICON = {
@@ -449,6 +457,7 @@ const ICON = {
   edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20" stroke-linecap="round"/></svg>',
   form: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5M8 17h3" stroke-linecap="round"/></svg>',
   crop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2" stroke-linecap="round"/></svg>',
+  translate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5h10M9 3v2M5.5 5c1 4.2 3.4 7.5 6.8 9.5M12.5 5c-.9 3.6-3.2 6.8-7 9" stroke-linecap="round"/><path d="M13 20l3.5-9 3.5 9M14.2 17h4.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   tools: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>',
 };
 
@@ -464,6 +473,7 @@ const TOOLS = [
   { id: 'edit', label: 'Edit Text', tip: 'Detect & edit text in place, or find & replace (Ctrl+F)' },
   { id: 'form', label: 'Forms', tip: 'Fill or create form fields' },
   { id: 'crop', label: 'Crop', tip: 'Crop or resize pages' },
+  { id: 'translate', label: 'Translate', tip: 'Translate paragraphs, pages, or entire PDF in place' },
   { id: 'tools', label: 'Tools', tip: 'Watermark, split, compress, protect, export, OCR' },
 ];
 
@@ -780,6 +790,7 @@ function setTool(id) {
   if (id !== 'select' && id !== 'text') S.selectedIdx = -1;
   if (id !== 'crop') S.cropRect = null;
   if (id !== 'edit') { S.activeBlock = null; S.hoverBlock = null; S.activeWord = null; S.hoverWord = null; }
+  if (id !== 'translate') { S.txBlock = null; S.txPreview = ''; }
 
   // Switching to an editing tool while in Scroll mode returns to Single page view so canvas editing works
   if (S.viewMode === 'continuous' && S.doc && id !== 'select') {
@@ -813,6 +824,7 @@ function setTool(id) {
     select: S.selectMode === 'pan' ? 'grab' : (S.selectMode === 'text' ? 'text' : 'grab'),
     text: 'text',
     edit: S.editMode !== 'find' ? 'text' : 'default',
+    translate: 'pointer',
     form: S.formMode === 'create' ? 'crosshair' : 'pointer',
     tools: 'default',
   }[id] || 'crosshair';
@@ -822,6 +834,10 @@ function setTool(id) {
   if (id === 'edit' && S.doc) {
     if (S.editMode === 'words') loadPageWords(S.page);
     else if (S.editMode === 'blocks') loadPageBlocks(S.page);
+  }
+  if (id === 'translate' && S.doc) {
+    loadPageBlocks(S.page);
+    loadTranslateConfig();
   }
   renderPanel();
   drawOverlay();
@@ -1285,6 +1301,10 @@ function showPage(i, { force = false } = {}) {
     if (S.tool === 'edit') {
       if (S.editMode === 'words') loadPageWords(i);
       else if (S.editMode === 'blocks') loadPageBlocks(i);
+    } else if (S.tool === 'translate') {
+      S.txBlock = null;
+      S.txPreview = '';
+      loadPageBlocks(i);
     }
   };
 
@@ -1381,15 +1401,15 @@ function drawOverlay() {
     });
   }
 
-  // Detected editable text blocks
-  if (S.tool === 'edit' && S.editMode === 'blocks') {
+  // Detected editable text blocks (Edit Paragraphs & Translate tools)
+  if ((S.tool === 'edit' && S.editMode === 'blocks') || S.tool === 'translate') {
     S.blocks.filter((b) => b.page === S.page).forEach((b) => {
-      const isAct = S.activeBlock && S.activeBlock.id === b.id;
+      const isAct = (S.tool === 'translate' ? S.txBlock?.id : S.activeBlock?.id) === b.id;
       const isHov = S.hoverBlock && S.hoverBlock.id === b.id;
-      const [x0, y0, x1, y1] = isAct ? S.activeBlock.rect : b.rect;
+      const [x0, y0, x1, y1] = (S.tool === 'edit' && isAct) ? S.activeBlock.rect : b.rect;
       ctx.save();
-      ctx.strokeStyle = isAct ? '#2563eb' : (isHov ? 'rgba(37,99,235,.85)' : 'rgba(37,99,235,.32)');
-      ctx.fillStyle = isAct ? 'rgba(37,99,235,.07)' : (isHov ? 'rgba(37,99,235,.10)' : 'transparent');
+      ctx.strokeStyle = isAct ? '#0077b6' : (isHov ? 'rgba(0,119,182,.85)' : 'rgba(0,119,182,.30)');
+      ctx.fillStyle = isAct ? 'rgba(0,180,216,.12)' : (isHov ? 'rgba(0,180,216,.08)' : 'transparent');
       ctx.lineWidth = isAct ? 1.8 : 1;
       ctx.setLineDash(isAct ? [] : [4, 3]);
       ctx.fillRect(x0 * f - 1, y0 * f - 1, (x1 - x0) * f + 2, (y1 - y0) * f + 2);
@@ -1687,6 +1707,18 @@ function onDown(e) {
 
   if (t === 'tools') return;
 
+  if (t === 'translate') {
+    const b = pickBlock(p);
+    if (b) {
+      S.txBlock = b;
+      S.txPreview = '';
+      drawOverlay();
+      renderPanel();
+      previewTranslateBlock(b);
+    }
+    return;
+  }
+
   if (t === 'text') {
     e.preventDefault();
     const hit = hitPendingItem(p);
@@ -1799,6 +1831,9 @@ function onMove(e) {
         const hov = pickBlock(toPt(e));
         if (hov !== S.hoverBlock) { S.hoverBlock = hov; drawOverlay(); }
       }
+    } else if (S.doc && S.tool === 'translate') {
+      const hov = pickBlock(toPt(e));
+      if (hov !== S.hoverBlock) { S.hoverBlock = hov; drawOverlay(); }
     }
     return;
   }
@@ -2596,6 +2631,71 @@ function renderPanel() {
       <button class="btn" id="doResize" style="width:100%">${esc(tr('resizeAll'))}</button>`;
   }
 
+  if (t === 'translate') {
+    const fr = S.lang === 'fr';
+    const langs = S.txConfig?.languages || [
+      { code: 'auto', name: 'Auto-detect', nameFr: 'Détection auto' },
+      { code: 'en', name: 'English', nameFr: 'Anglais' },
+      { code: 'fr', name: 'French', nameFr: 'Français' },
+      { code: 'es', name: 'Spanish', nameFr: 'Espagnol' },
+      { code: 'de', name: 'German', nameFr: 'Allemand' },
+    ];
+    const engines = S.txConfig?.engines || [
+      { id: 'free', name: 'Free (Built-in)', nameFr: 'Gratuit (intégré)', requiresKey: false },
+      { id: 'deepl', name: 'DeepL (API Key)', nameFr: 'DeepL (Clé API)', requiresKey: true },
+      { id: 'gemini', name: 'Gemini AI (API Key)', nameFr: 'Gemini AI (Clé API)', requiresKey: true },
+      { id: 'openai', name: 'OpenAI (API Key)', nameFr: 'OpenAI (Clé API)', requiresKey: true },
+    ];
+    const keys = S.txConfig?.keys || {};
+    const curEng = engines.find((e) => e.id === S.txEngine) || engines[0];
+    const srcOpts = langs.map((l) => `<option value="${esc(l.code)}" ${S.txSource === l.code ? 'selected' : ''}>${esc(fr ? l.nameFr : l.name)}</option>`).join('');
+    const tgtOpts = langs.filter((l) => l.code !== 'auto').map((l) => `<option value="${esc(l.code)}" ${S.txTarget === l.code ? 'selected' : ''}>${esc(fr ? l.nameFr : l.name)}</option>`).join('');
+    const engOpts = engines.map((e) => `<option value="${esc(e.id)}" ${S.txEngine === e.id ? 'selected' : ''}>${esc(fr ? e.nameFr : e.name)}</option>`).join('');
+
+    html = `<h3>${fr ? 'Traduire le PDF' : 'Translate PDF'}</h3>
+      <div class="field-row" style="gap:5px">
+        <select id="txSource" style="flex:1">${srcOpts}</select>
+        <button class="btn ghost sm" id="txSwap" title="${fr ? 'Inverser' : 'Swap languages'}" style="padding:4px 7px">⇄</button>
+        <select id="txTarget" style="flex:1">${tgtOpts}</select>
+      </div>
+      <div class="field-row">
+        <span style="font-size:11.5px;color:var(--muted)">${fr ? 'Moteur' : 'Engine'}</span>
+        <select id="txEngine" style="flex:1">${engOpts}</select>
+      </div>`;
+
+    if (curEng.requiresKey) {
+      const saved = !!keys[curEng.id];
+      html += `<div class="info-card ${saved ? 'ok' : ''}" style="margin-bottom:8px">
+        <div class="ic-title">${saved ? (fr ? 'Clé API enregistrée localement' : 'API key saved locally') : (fr ? 'Clé API requise' : 'API key required')}</div>
+        <div class="field-row" style="margin:6px 0 0;gap:5px">
+          <input type="password" id="txApiKey" placeholder="${saved ? '••••••••••••' : (fr ? 'Collez votre clé API…' : 'Paste API key…')}" style="flex:1" />
+          <button class="btn sm" id="txSaveKey">${fr ? 'Enreg.' : 'Save'}</button>
+        </div>
+      </div>`;
+    }
+
+    html += `<div class="field-row" style="gap:6px;margin-top:6px">
+        <button class="btn primary sm" id="txPageBtn" style="flex:1">${fr ? 'Traduire cette page' : 'Translate Page'}</button>
+        <button class="btn sm" id="txDocBtn">${fr ? `Tout (${S.doc.pages.length}p)` : `All (${S.doc.pages.length}p)`}</button>
+      </div>
+      <div class="info-card" style="margin-top:8px">
+        <div class="ic-title">${fr ? 'Traduction qui préserve la mise en page' : 'Layout-preserving translation'}</div>
+        ${fr ? 'Cliquez sur n’importe quel paragraphe sur la page pour prévisualiser et ajuster sa traduction, ou traduisez toute la page en un clic (Ctrl+Z pour annuler).' : 'Click any paragraph on the page to preview & tweak its translation, or translate the full page in one click (Ctrl+Z to undo).'}
+      </div>`;
+
+    if (S.txBlock) {
+      html += `<h4 style="margin-top:10px">${fr ? 'Paragraphe sélectionné' : 'Selected Paragraph'}</h4>
+        <div class="hint" style="background:var(--bg-subtle);border:1px solid var(--line);border-radius:8px;padding:7px 9px;max-height:84px;overflow-y:auto;margin-bottom:8px;white-space:pre-wrap">${esc(S.txBlock.text)}</div>
+        <div class="field-row">
+          <textarea id="txPreviewArea" rows="4" style="width:100%" placeholder="${fr ? 'Traduction en cours…' : 'Translating…'}">${esc(S.txPreview)}</textarea>
+        </div>
+        <div class="field-row" style="gap:6px">
+          <button class="btn primary sm" id="txApplyBlock" style="flex:1">${fr ? 'Appliquer au PDF' : 'Apply to PDF'}</button>
+          <button class="btn ghost sm" id="txRePreview">${fr ? 'Retraduire' : 'Retry'}</button>
+        </div>`;
+    }
+  }
+
   if (t === 'tools') {
     const m = S.doc.metadata || {};
     html = `<h3>${esc(tr('pDocTools'))}</h3>
@@ -2954,6 +3054,34 @@ function bindPanel(t) {
     if (dr) dr.onclick = async () => {
       await mutateJson(`/api/docs/${S.doc.id}/resize`, { preset: $('#resizePreset').value, pages: 'all' }, 'Resized pages');
     };
+  }
+
+  if (t === 'translate') {
+    $('#txSource').onchange = (e) => { S.txSource = e.target.value; if (S.txBlock) previewTranslateBlock(S.txBlock); };
+    $('#txTarget').onchange = (e) => { S.txTarget = e.target.value; if (S.txBlock) previewTranslateBlock(S.txBlock); };
+    $('#txEngine').onchange = (e) => { S.txEngine = e.target.value; renderPanel(); if (S.txBlock) previewTranslateBlock(S.txBlock); };
+    $('#txSwap').onclick = () => {
+      if (S.txSource === 'auto') { S.txSource = S.txTarget; S.txTarget = S.txTarget === 'en' ? 'fr' : 'en'; }
+      else { const tmp = S.txSource; S.txSource = S.txTarget; S.txTarget = tmp; }
+      renderPanel();
+      if (S.txBlock) previewTranslateBlock(S.txBlock);
+    };
+    $('#txSaveKey')?.addEventListener('click', async () => {
+      const apiKey = ($('#txApiKey')?.value || '').trim();
+      const res = await api('/api/translate/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ engine: S.txEngine, apiKey }),
+      });
+      if (S.txConfig) S.txConfig.keys = res.keys;
+      toast(S.lang === 'fr' ? 'Clé API enregistrée' : 'API key saved');
+      renderPanel();
+    });
+    $('#txPageBtn').onclick = () => runPdfTranslate('page');
+    $('#txDocBtn').onclick = () => runPdfTranslate('document');
+    $('#txApplyBlock')?.addEventListener('click', () => runPdfTranslate('block'));
+    $('#txRePreview')?.addEventListener('click', () => { if (S.txBlock) previewTranslateBlock(S.txBlock); });
+    $('#txPreviewArea')?.addEventListener('input', (e) => { S.txPreview = e.target.value; });
   }
 
   if (t === 'tools') {
@@ -3447,6 +3575,67 @@ async function addBlankPage() {
 async function duplicatePage(index) {
   if (!S.doc) return;
   await mutateJson(`/api/docs/${S.doc.id}/pages/duplicate`, { index }, 'Duplicated page');
+}
+
+async function loadTranslateConfig() {
+  try {
+    S.txConfig = await api('/api/translate/config');
+    if (S.tool === 'translate') renderPanel();
+  } catch {}
+}
+
+async function previewTranslateBlock(blk) {
+  if (!blk) return;
+  const area = $('#txPreviewArea');
+  if (area) area.placeholder = S.lang === 'fr' ? 'Traduction en cours…' : 'Translating…';
+  try {
+    const res = await api('/api/translate/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: blk.text,
+        source: S.txSource,
+        target: S.txTarget,
+        engine: S.txEngine,
+      }),
+    });
+    if (S.txBlock?.id === blk.id) {
+      S.txPreview = res.translated || '';
+      const a = $('#txPreviewArea');
+      if (a) a.value = S.txPreview;
+    }
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function runPdfTranslate(scope) {
+  if (!S.doc) return;
+  const fr = S.lang === 'fr';
+  busy(true);
+  try {
+    const body = {
+      scope,
+      page: S.page,
+      source: S.txSource,
+      target: S.txTarget,
+      engine: S.txEngine,
+    };
+    if (scope === 'block' && S.txBlock) {
+      body.blockRect = S.txBlock.rect;
+      body.translatedText = ($('#txPreviewArea')?.value ?? S.txPreview).trim();
+    }
+    const res = await api(`/api/docs/${S.doc.id}/translate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    S.txBlock = null;
+    S.txPreview = '';
+    adopt(res.info);
+    const n = res.result?.translatedBlocks || 0;
+    const p = res.result?.pagesProcessed || 0;
+    toast(fr ? `${n} bloc(s) traduit(s) sur ${p} page(s)` : `Translated ${n} block(s) across ${p} page(s)`);
+    loadPageBlocks(S.page);
+  } catch (e) { toast(e.message, 'err'); } finally { busy(false); }
 }
 
 (function bindDesktopWindowControls() {

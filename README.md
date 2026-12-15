@@ -2,7 +2,7 @@
 
 **A fast, local-first desktop PDF editor for Windows — edit PDFs word-by-word like a word processor, annotate, fill forms, organize pages, and export, with zero cloud uploads.**
 
-[![Release](https://img.shields.io/badge/version-2.1.0-0077b6)](https://github.com/riology/pdf-studio/releases/latest)
+[![Release](https://img.shields.io/badge/version-2.2.0-0077b6)](https://github.com/riology/pdf-studio/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-023e8a)](https://github.com/riology/pdf-studio/releases/latest)
 [![Python](https://img.shields.io/badge/python-3.11%2B-00b4d8)](https://www.python.org/)
 
