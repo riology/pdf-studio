@@ -179,6 +179,14 @@ def _translate_deepl(text: str, source: str, target: str, api_key: str) -> str:
     return str(items[0].get("text", text)).strip() if items else text
 
 
+GEMINI_MODEL_CANDIDATES = (
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-flash-latest",
+)
+
+
 def _translate_gemini(text: str, source: str, target: str, api_key: str) -> str:
     if not api_key:
         raise ValueError("Gemini API key is required")
@@ -189,9 +197,24 @@ def _translate_gemini(text: str, source: str, target: str, api_key: str) -> str:
         "Preserve line breaks, numbers, and punctuation. Return ONLY the translated text with no quotes or explanation.\n\n"
         f"{text}"
     )
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={urllib.parse.quote(api_key)}"
     body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
-    data = _http_json(url, method="POST", headers={"Content-Type": "application/json"}, body=body, timeout=30)
+    last_err: Exception | None = None
+    data: Any = None
+    for model in GEMINI_MODEL_CANDIDATES:
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            f"?key={urllib.parse.quote(api_key)}"
+        )
+        try:
+            data = _http_json(url, method="POST", headers={"Content-Type": "application/json"}, body=body, timeout=30)
+            break
+        except RuntimeError as exc:
+            last_err = exc
+            if "HTTP 404" in str(exc):
+                continue
+            raise
+    if data is None:
+        raise last_err or RuntimeError("Gemini translation failed")
     cands = data.get("candidates") or []
     parts = ((cands[0].get("content") or {}).get("parts") or []) if cands else []
     return str(parts[0].get("text", text)).strip() if parts else text

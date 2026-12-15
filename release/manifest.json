@@ -1,9 +1,9 @@
 {
-  "version": "2.2.0",
+  "version": "2.2.1",
   "published_at": "2026-12-15",
-  "download_url": "https://github.com/riology/pdf-studio/releases/download/v2.2.0/PDFStudio-Setup.exe",
-  "sha256": "ac5f972337869b00c9b701d6ce47365c77eb05ed4cedeb4b0793d733191935ea",
-  "notes_url": "https://github.com/riology/pdf-studio/releases/tag/v2.2.0",
+  "download_url": "https://github.com/riology/pdf-studio/releases/download/v2.2.1/PDFStudio-Setup.exe",
+  "sha256": "7364d3e6c6d3a2a4036d0c4f408fcc741ce4b4a9bd52be53734643430dbdbb47",
+  "notes_url": "https://github.com/riology/pdf-studio/releases/tag/v2.2.1",
   "notice": {
     "id": "none",
     "active": false,
@@ -14,6 +14,13 @@
     "link_url": ""
   },
   "changelog": [
+    {
+      "version": "2.2.1",
+      "date": "2026-12-15",
+      "highlights": [
+        "Updated Gemini AI translation engine to gemini-3.5-flash-lite with automatic model fallback."
+      ]
+    },
     {
       "version": "2.2.0",
       "date": "2026-12-15",

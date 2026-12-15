@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 
-APP_VERSION = "2.2.0"
+APP_VERSION = "2.2.1"
 
 # Replace OWNER/REPO with your GitHub repository before publishing OTA releases,
 # or override at runtime via PDF_STUDIO_UPDATE_URL or the in-app Updates modal.
@@ -14,6 +14,13 @@ DEFAULT_MANIFEST_URL = os.environ.get(
 )
 
 LOCAL_CHANGELOG: list[dict] = [
+    {
+        "version": "2.2.1",
+        "date": "2026-12-15",
+        "highlights": [
+            "Updated Gemini AI translation engine to gemini-3.5-flash-lite with automatic model fallback.",
+        ],
+    },
     {
         "version": "2.2.0",
         "date": "2026-12-15",
